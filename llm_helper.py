@@ -15,11 +15,13 @@ def ask_gemini(prompt: str, api_key: str = "") -> tuple[str, str]:
         return "", "offline_fallback"
 
     from google import genai
+    from google.genai import types
 
-    client = genai.Client(api_key=key)
+    client = genai.Client(
+        api_key=key,
+        http_options=types.HttpOptions(timeout=15000),
+    )
     models_to_try = [
-        "gemini-3.8-flash",
-        "gemini-3.5-flash-lite",
         "gemini-2.5-flash",
         "gemini-2.0-flash",
     ]
