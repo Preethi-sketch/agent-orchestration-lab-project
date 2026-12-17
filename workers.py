@@ -40,10 +40,10 @@ def research_worker(
     except Exception:
         raw_source = ""
 
-    # Try Gemini synthesis first if an API key is available
     try:
         prompt = (
-            f"You are a concise research assistant. Answer this sub-task in 2-3 clear sentences.\n"
+            "You are a concise research assistant. Extract 2-3 clear, factual sentences "
+            "that help complete this sub-task.\n"
             f"Sub-task: {cleaned}\n"
             f"Reference snippet (if available): {raw_source[:800] or 'None'}"
         )
@@ -53,7 +53,6 @@ def research_worker(
     except Exception:
         pass
 
-    # Deterministic fallback when offline or without API key
     if raw_source:
         return raw_source[:500], False, False, "wikipedia_only"
 
@@ -63,30 +62,90 @@ def research_worker(
             return f"[Local Fallback] {fact}", False, True, "offline_fallback"
 
     return (
-        f"[Local Fallback] No live summary found for '{cleaned}'; try adding a Gemini API key or simpler keywords.",
+        f"[Local Fallback] Background context for '{cleaned}': break into concrete steps, "
+        "verify requirements, and review edge cases before finalizing.",
         False,
         True,
         "offline_fallback",
     )
 
 
-def reviewer_worker(goal: str, summaries: list[str], errors_count: int, api_key: str = "") -> list[str]:
+def executor_worker(
+    goal: str,
+    research_notes: list[str],
+    api_key: str = "",
+    simulate_failure: bool = False,
+) -> tuple[str, bool, bool, str]:
+    """Produces the complete finished deliverable. Returns (deliverable, used_llm, used_fallback, model_used)."""
+    if simulate_failure:
+        raise TimeoutError("Simulated timeout during executor_worker")
+
+    context_block = "\n".join(f"- {item}" for item in research_notes) if research_notes else "- No prior research notes collected."
+
+    try:
+        prompt = (
+            "You are an execution specialist. Produce a complete, practical, well-structured "
+            "final deliverable in clean Markdown that directly fulfills the user's goal.\n"
+            "Do not just summarize—write the actual plan, draft, guide, checklist, or solution.\n\n"
+            f"User Goal: {goal}\n"
+            f"Research Context:\n{context_block}"
+        )
+        llm_text, model_used = ask_gemini(prompt, api_key=api_key)
+        if llm_text:
+            return llm_text, True, False, model_used
+    except Exception:
+        pass
+
+    # Deterministic structured deliverable fallback when offline or API key is missing/rate-limited
+    lines = [
+        f"# Deliverable: {goal}",
+        "",
+        "## 1. Objective & Scope",
+        f"- **Target Goal:** {goal}",
+        "- **Mode:** Offline / Fallback structured draft (add a `GEMINI_API_KEY` for full AI-generated prose).",
+        "",
+        "## 2. Key Reference Points Gathered",
+    ]
+    for item in research_notes:
+        lines.append(f"- {item}")
+
+    lines.extend([
+        "",
+        "## 3. Actionable Execution Checklist",
+        "- [ ] Clarify the exact audience, format, and success criteria for this goal.",
+        "- [ ] Draft the core sections or steps using the reference points above.",
+        "- [ ] Review for clarity, accuracy, edge cases, and missing details.",
+        "- [ ] Polish formatting and export/share the final version.",
+    ])
+    return "\n".join(lines), False, True, "offline_fallback"
+
+
+def reviewer_worker(
+    goal: str,
+    deliverable: str,
+    findings_count: int,
+    errors_count: int,
+    api_key: str = "",
+) -> list[str]:
     notes: list[str] = []
-    if not summaries:
-        notes.append("Warning: No research findings were collected before finishing.")
+    if not deliverable.strip():
+        notes.append("Warning: No final deliverable was generated.")
         return notes
 
-    notes.append(f"Verified {len(summaries)} worker finding(s) for goal: '{goal}'.")
+    notes.append(
+        f"Reviewed deliverable ({len(deliverable.split())} words) with {findings_count} research item(s) for goal: '{goal}'."
+    )
     if errors_count > 0:
-        notes.append(f"Detected {errors_count} error(s) during execution; check the Error Log.")
+        notes.append(f"Detected {errors_count} error(s) during execution; review the Error Log.")
     else:
         notes.append("Zero uncaught worker errors recorded.")
 
     try:
-        joined = "\n- ".join(summaries[:4])
         prompt = (
-            f"You are a strict quality reviewer. In ONE short sentence, assess whether these notes "
-            f"adequately answer the goal '{goal}':\n- {joined}"
+            "You are a quality reviewer. In 1-2 short bullet points, note one strength and one "
+            "improvement for this deliverable against the goal.\n"
+            f"Goal: {goal}\n"
+            f"Deliverable excerpt:\n{deliverable[:1200]}"
         )
         verdict, model_used = ask_gemini(prompt, api_key=api_key)
         if verdict:

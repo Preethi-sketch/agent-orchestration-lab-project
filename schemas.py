@@ -23,10 +23,12 @@ class LabRunState(BaseModel):
     run_id: str
     goal: str
     llm_mode: str = "offline_fallback"
-    max_steps: int = 4
+    max_steps: int = 5
     steps_used: int = 0
     status: Literal["running", "completed", "budget_reached"] = "running"
     plan: list[str] = Field(default_factory=list)
     worker_outputs: list[WorkerOutput] = Field(default_factory=list)
     errors: list[OrchestrationError] = Field(default_factory=list)
     quality_notes: list[str] = Field(default_factory=list)
+    final_deliverable: str = ""
+    deliverable_filename: str = "deliverable.md"
