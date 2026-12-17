@@ -5,7 +5,7 @@ import gradio as gr
 from orchestrator import format_report, run_orchestration
 
 
-def run_lab(goal: str, max_steps: int, api_key: str, simulate_failure: bool):
+def run_lab(goal: str, max_steps: int, simulate_failure: bool):
     clean_goal = (goal or "").strip()
     if not clean_goal:
         msg = "Please enter a goal above and click **Run Orchestration**."
@@ -16,7 +16,7 @@ def run_lab(goal: str, max_steps: int, api_key: str, simulate_failure: bool):
         run_id=run_id,
         goal=clean_goal,
         max_steps=int(max_steps),
-        api_key=api_key,
+        api_key=os.environ.get("GEMINI_API_KEY", ""),
         simulate_failure=simulate_failure,
     )
     report_md = format_report(state)
@@ -40,11 +40,6 @@ with gr.Blocks(title="Agent Orchestration Lab") as demo:
         placeholder="e.g., Create a 5-day study plan for Python beginners",
         value="Create a 5-day study plan for Python beginners",
     )
-    api_key_box = gr.Textbox(
-        label="Optional Gemini API Key (leave blank for offline fallback)",
-        type="password",
-        placeholder="AIza...",
-    )
     steps_slider = gr.Slider(
         minimum=1,
         maximum=6,
@@ -67,7 +62,7 @@ with gr.Blocks(title="Agent Orchestration Lab") as demo:
 
     run_btn.click(
         fn=run_lab,
-        inputs=[goal_box, steps_slider, api_key_box, fail_box],
+        inputs=[goal_box, steps_slider, fail_box],
         outputs=[deliverable_out, report_out, download_file],
     )
 
