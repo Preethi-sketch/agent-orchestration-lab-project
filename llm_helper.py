@@ -19,7 +19,7 @@ def ask_gemini(prompt: str, api_key: str = "") -> tuple[str, str]:
 
     client = genai.Client(
         api_key=key,
-        http_options=types.HttpOptions(timeout=5000),
+        http_options=types.HttpOptions(timeout=10000),
     )
     model_name = "gemini-3.5-flash-lite"
     try:
@@ -27,8 +27,8 @@ def ask_gemini(prompt: str, api_key: str = "") -> tuple[str, str]:
             model=model_name,
             contents=prompt,
             config=types.GenerateContentConfig(
-                max_output_tokens=450,
-                temperature=0.4,
+                max_output_tokens=300,
+                temperature=0.3,
             ),
         )
         text = (response.text or "").strip()
