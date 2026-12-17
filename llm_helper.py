@@ -19,9 +19,9 @@ def ask_gemini(prompt: str, api_key: str = "") -> tuple[str, str]:
 
     client = genai.Client(
         api_key=key,
-        http_options=types.HttpOptions(timeout=4000),
+        http_options=types.HttpOptions(timeout=5000),
     )
-    model_name = "gemini-2.5-flash"
+    model_name = "gemini-3.5-flash-lite"
     try:
         response = client.models.generate_content(
             model=model_name,
